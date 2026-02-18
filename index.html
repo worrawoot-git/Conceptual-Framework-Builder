@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เครื่องมือสร้างภาพกรอบแนวคิดการวิจัย</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; }
+        .variable-box {
+            border: 2px solid #334155;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 4px;
+            min-width: 120px;
+            text-align: center;
+            font-weight: 600;
+            z-index: 10;
+        }
+        #canvas-area {
+            position: relative;
+            min-height: 500px;
+            background-color: white;
+            background-image: radial-gradient(#e5e7eb 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .arrow-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">เครื่องมือสร้างภาพกรอบแนวคิด (Conceptual Framework Builder)</h1>
+                <p class="text-slate-500 text-sm">ออกแบบ ปรับแต่ง และส่งออกภาพโมเดลการวิจัยของคุณ</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="resetAll()" class="px-4 py-2 border border-slate-300 rounded text-slate-600 hover:bg-slate-50">Reset ทั้งหมด</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Sidebar Controls -->
+            <div class="lg:col-span-1 space-y-4">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="font-bold text-lg mb-4 text-blue-700 border-b pb-2">ตั้งค่าโมเดล</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-semibold mb-1">ชื่อกรอบแนวคิด:</label>
+                        <input type="text" id="modelTitle" value="กรอบแนวคิดการวิจัย" class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- Independent Variables -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-semibold">ตัวแปรอิสระ (IV):</label>
+                            <div class="flex gap-1">
+                                <button onclick="addVariable('iv')" class="w-6 h-6 bg-blue-100 text-blue-600 rounded flex items-center justify-center hover:bg-blue-200">+</button>
+                                <button onclick="removeVariable('iv')" class="w-6 h-6 bg-red-100 text-red-600 rounded flex items-center justify-center hover:bg-red-200">-</button>
+                            </div>
+                        </div>
+                        <div id="iv-inputs" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Mediator Layers -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-semibold">ตัวแปรคั่นกลาง (Mediators):</label>
+                            <button onclick="addLayer()" class="text-xs bg-slate-100 px-2 py-1 rounded border hover:bg-slate-200">เพิ่ม Layer</button>
+                        </div>
+                        <div id="layers-container" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Dependent Variables -->
+                    <div class="mb-6">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-semibold">ตัวแปรตาม (DV):</label>
+                            <div class="flex gap-1">
+                                <button onclick="addVariable('dv')" class="w-6 h-6 bg-blue-100 text-blue-600 rounded flex items-center justify-center hover:bg-blue-200">+</button>
+                                <button onclick="removeVariable('dv')" class="w-6 h-6 bg-red-100 text-red-600 rounded flex items-center justify-center hover:bg-red-200">-</button>
+                            </div>
+                        </div>
+                        <div id="dv-inputs" class="space-y-2"></div>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <button onclick="renderFramework()" class="w-full py-3 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition shadow-lg">ประมวลผลสร้างภาพ</button>
+                        <button onclick="downloadImage()" class="w-full py-3 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition shadow-md">บันทึกเป็นไฟล์ PNG</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas Area -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                    <div id="capture-area" class="p-8">
+                        <h3 id="display-title" class="text-center text-xl font-bold mb-12"></h3>
+                        <div id="canvas-container" class="relative flex justify-between items-center min-h-[400px]">
+                            <div id="iv-column" class="flex flex-col gap-6 items-center flex-1"></div>
+                            <div id="layers-wrapper" class="flex gap-16 items-center flex-auto justify-center px-4"></div>
+                            <div id="dv-column" class="flex flex-col gap-6 items-center flex-1"></div>
+                            
+                            <svg id="arrow-canvas" class="arrow-svg">
+                                <defs>
+                                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                        <polygon points="0 0, 10 3.5, 0 7" fill="#475569" />
+                                    </marker>
+                                </defs>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <p class="mt-4 text-slate-400 text-xs text-center">* หมายเหตุ: ระบบจะซ่อนเลเยอร์ที่ไม่มีข้อมูลและลากเส้นเชื่อมโยงโดยอัตโนมัติ</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let config = {
+            iv: ["ตัวแปรอิสระ 1", "ตัวแปรอิสระ 2", "ตัวแปรอิสระ 3"],
+            layers: [
+                ["ตัวแปรคั่นกลาง 1.1"]
+            ],
+            dv: ["ตัวแปรตาม 1"]
+        };
+
+        function init() {
+            renderInputs();
+            renderFramework();
+        }
+
+        function renderInputs() {
+            const ivContainer = document.getElementById('iv-inputs');
+            ivContainer.innerHTML = config.iv.map((val, i) => `
+                <input type="text" value="${val}" onchange="updateVal('iv', ${i}, this.value)" class="w-full p-2 text-sm border rounded">
+            `).join('');
+
+            const layerContainer = document.getElementById('layers-container');
+            layerContainer.innerHTML = config.layers.map((layer, lIndex) => `
+                <div class="bg-slate-50 p-2 rounded border border-slate-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-slate-500">Layer ${lIndex + 1}</span>
+                        <div class="flex gap-1">
+                            <button onclick="addVarToLayer(${lIndex})" class="text-[10px] bg-white border px-1 rounded hover:bg-blue-50 text-blue-600">+</button>
+                            <button onclick="removeVarFromLayer(${lIndex})" class="text-[10px] bg-white border px-1 rounded hover:bg-red-50 text-red-600">-</button>
+                            <button onclick="removeLayer(${lIndex})" class="text-[10px] bg-red-500 text-white px-1 rounded hover:bg-red-600">×</button>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        ${layer.map((val, vIndex) => `
+                            <input type="text" value="${val}" onchange="updateLayerVal(${lIndex}, ${vIndex}, this.value)" class="w-full p-1 text-xs border rounded">
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            const dvContainer = document.getElementById('dv-inputs');
+            dvContainer.innerHTML = config.dv.map((val, i) => `
+                <input type="text" value="${val}" onchange="updateVal('dv', ${i}, this.value)" class="w-full p-2 text-sm border rounded">
+            `).join('');
+        }
+
+        function updateVal(type, index, val) { config[type][index] = val; }
+        function updateLayerVal(lIdx, vIdx, val) { config.layers[lIdx][vIdx] = val; }
+        function addVariable(type) { config[type].push(`ตัวแปรใหม่`); renderInputs(); }
+        function removeVariable(type) { if(config[type].length > 1) config[type].pop(); renderInputs(); }
+        function addLayer() { config.layers.push(["ตัวแปรคั่นกลางใหม่"]); renderInputs(); }
+        function removeLayer(index) { config.layers.splice(index, 1); renderInputs(); }
+        function addVarToLayer(lIdx) { config.layers[lIdx].push("ตัวแปรคั่นกลางใหม่"); renderInputs(); }
+        function removeVarFromLayer(lIdx) { if(config.layers[lIdx].length > 1) config.layers[lIdx].pop(); renderInputs(); }
+
+        function resetAll() {
+            config = { iv: ["ตัวแปรอิสระ 1", "ตัวแปรอิสระ 2", "ตัวแปรอิสระ 3"], layers: [["ตัวแปรคั่นกลาง 1.1"]], dv: ["ตัวแปรตาม 1"] };
+            document.getElementById('modelTitle').value = "กรอบแนวคิดการวิจัย";
+            renderInputs();
+            renderFramework();
+        }
+
+        async function renderFramework() {
+            document.getElementById('display-title').innerText = document.getElementById('modelTitle').value;
+            
+            const ivCol = document.getElementById('iv-column');
+            const wrapper = document.getElementById('layers-wrapper');
+            const dvCol = document.getElementById('dv-column');
+            
+            // Filter out empty IVs
+            const activeIVs = config.iv.filter(name => name.trim() !== "");
+            ivCol.innerHTML = activeIVs.map((name, i) => `<div id="iv-${i}" class="variable-box">${name}</div>`).join('');
+            
+            // Filter Layers: only keep layers that have at least one non-empty variable
+            const activeLayers = config.layers
+                .map(layer => layer.filter(name => name.trim() !== ""))
+                .filter(layer => layer.length > 0);
+
+            if (activeLayers.length > 0) {
+                wrapper.classList.remove('hidden');
+                wrapper.innerHTML = activeLayers.map((layer, lIdx) => `
+                    <div class="flex flex-col gap-6 items-center">
+                        ${layer.map((name, vIdx) => `<div id="layer-${lIdx}-${vIdx}" class="variable-box">${name}</div>`).join('')}
+                    </div>
+                `).join('');
+            } else {
+                wrapper.innerHTML = "";
+                wrapper.classList.add('hidden');
+            }
+
+            // Filter out empty DVs
+            const activeDVs = config.dv.filter(name => name.trim() !== "");
+            dvCol.innerHTML = activeDVs.map((name, i) => `<div id="dv-${i}" class="variable-box">${name}</div>`).join('');
+
+            // Store active state for arrow drawing
+            window.activeData = { iv: activeIVs, layers: activeLayers, dv: activeDVs };
+
+            setTimeout(drawArrows, 100);
+        }
+
+        function drawArrows() {
+            const svg = document.getElementById('arrow-canvas');
+            const paths = svg.querySelectorAll('path');
+            paths.forEach(p => p.remove());
+
+            if (!window.activeData) return;
+
+            const containerRect = document.getElementById('canvas-container').getBoundingClientRect();
+
+            function getCenter(id) {
+                const el = document.getElementById(id);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return {
+                    y: (r.top + r.bottom) / 2 - containerRect.top,
+                    left: r.left - containerRect.left,
+                    right: r.right - containerRect.left
+                };
+            }
+
+            let columns = [];
+            // Build logical columns based on active data
+            columns.push(window.activeData.iv.map((_, i) => `iv-${i}`));
+            window.activeData.layers.forEach((layer, lIdx) => {
+                columns.push(layer.map((_, vIdx) => `layer-${lIdx}-${vIdx}`));
+            });
+            columns.push(window.activeData.dv.map((_, i) => `dv-${i}`));
+
+            for (let c = 0; c < columns.length - 1; c++) {
+                const currentCols = columns[c];
+                const nextCols = columns[c+1];
+
+                currentCols.forEach(startId => {
+                    const startPos = getCenter(startId);
+                    nextCols.forEach(endId => {
+                        const endPos = getCenter(endId);
+                        if (!startPos || !endPos) return;
+
+                        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                        const startX = startPos.right;
+                        const startY = startPos.y;
+                        const endX = endPos.left;
+                        const endY = endPos.y;
+
+                        const d = `M ${startX} ${startY} L ${endX - 5} ${endY}`;
+                        path.setAttribute("d", d);
+                        path.setAttribute("stroke", "#475569");
+                        path.setAttribute("stroke-width", "1.5");
+                        path.setAttribute("fill", "none");
+                        path.setAttribute("marker-end", "url(#arrowhead)");
+                        svg.appendChild(path);
+                    });
+                });
+            }
+        }
+
+        function downloadImage() {
+            const area = document.getElementById('capture-area');
+            html2canvas(area, { backgroundColor: "#ffffff", scale: 2, logging: false }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Research-Framework.png';
+                link.href = canvas.toDataURL("image/png");
+                link.click();
+            });
+        }
+
+        window.onload = init;
+        window.onresize = drawArrows;
+    </script>
+</body>
+</html>
